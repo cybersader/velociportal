@@ -63,6 +63,11 @@
       "bytes": 59717
     },
     {
+      "path": "png/routon.png",
+      "sha256": "2f5e75309701e806244816c8d2e2c8bb526b6a2fdf8458eb0862a99974e35e77",
+      "bytes": 28765
+    },
+    {
       "path": "png/uptime-kuma.png",
       "sha256": "4ee9ec4274e02d63092ddb71da2e71c950abe40dc6be8a88042b566464c0b70c",
       "bytes": 28995

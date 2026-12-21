@@ -21,6 +21,7 @@ var serviceIcons = []serviceIcon{
 	{"paperless-ngx", "Paperless-ngx", "/static/service-icons/paperless-ngx.png"},
 	{"portainer", "Portainer", "/static/service-icons/portainer.png"},
 	{"qbittorrent", "qBittorrent", "/static/service-icons/qbittorrent.png"},
+	{"routon", "Routon", "/static/service-icons/routon.png"},
 	{"uptime-kuma", "Uptime Kuma", "/static/service-icons/uptime-kuma.png"},
 }
 
