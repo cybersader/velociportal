@@ -2,8 +2,8 @@
 
 This page describes the current implementation and approved deployment boundary, not the long-term design. One process selects either Headscale or Tailscale SaaS. Headscale is the supported implementation path; Tailscale SaaS is a labeled preview until live acceptance passes.
 
-!!! warning "RC.20 candidate and immutable earlier releases"
-    RC.18 panics when personal/shared optional APIs are enabled; immutable RC.19 fixes that route registration at tagged commit `a7fd76d807c6a5d608a09634409c1b9cf322edf7`. MCP, durable personal storage and metadata v4 are selected for `v0.2.0-rc.20`, not features of either older image. No published RC.20 digest or live enablement is asserted here. A compatible immutable image and separate storage/deployment approval remain required. Never replace or retag an existing RC. On 2026-11-14 the owner authorized prerelease publication with the remaining native-client and live-acceptance gaps disclosed, rather than blocking publication. This is not a compatibility, security, deployment or support certification; it authorizes no live NAS, storage, permissions, network or Serve changes. Tailscale remains preview.
+!!! warning "Prerelease status and immutable earlier releases"
+    The latest prerelease is `v0.2.0-rc.31`. MCP, durable personal storage and metadata v4 were first published in `v0.2.0-rc.20`; some sections below still call them a candidate, and the handoff context lists the pages that are out of date. RC.18 panics when personal/shared optional APIs are enabled, and immutable RC.19 fixes that route registration. Enabling these features on a live deployment still needs a compatible immutable image and separate storage/deployment approval. Never replace or retag an existing RC. On 2026-11-14 the owner authorized prerelease publication with the remaining native-client and live-acceptance gaps disclosed, rather than blocking publication. This is not a compatibility, security, deployment or support certification; it authorizes no live NAS, storage, permissions, network or Serve changes. Tailscale remains preview.
 
 ## Policy support
 
