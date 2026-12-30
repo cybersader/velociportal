@@ -90,6 +90,7 @@ def run():
             def js(src): return req(session+'/execute/sync', {'script':src,'args':[]})
             def click(id): js(f'document.getElementById("{id}").click()')
             def open_order(): click('account-trigger'); click('card-order-open'); assert js('return document.querySelector("#card-order").open')
+            def saved_orders(): return js('return Object.keys(localStorage).filter(k=>k.startsWith("velociportal.card-order.")).length')
             def order(): return js('return [...document.querySelectorAll("#services .card")].map(n=>n.dataset.serviceId).join("")')
             req(session+'/url', {'url':(d/'portal.html').as_uri()})
             for width in (805, 360):
@@ -137,10 +138,10 @@ def run():
             server((1, 3)); assert order()=='31', 'a removed service must not discard the browser order'
             server((1, 2, 3)); assert order()=='231', 'browser order lost after a service came back'
             server((3, 1, 2)); assert order()=='312', 'a changed shared order must win over the browser order'
-            assert js('return localStorage.length')==0, 'stale browser order kept after the shared order changed'
+            assert saved_orders()==0, 'stale browser order kept after the shared order changed'
             js('localStorage.setItem("velociportal.card-order.v1."+"a".repeat(64), JSON.stringify(["npm:2","npm:1","npm:3"]))')
             req(session+'/refresh', {}); assert order()=='123', 'an order saved under the old key must not override the shared order'
-            assert js('return localStorage.length')==0, 'order saved under the old key was kept'
+            assert saved_orders()==0, 'order saved under the old key was kept'
             server((3, 1, 2)); assert order()=='312'
             c = centers(); hold_drag(c[0], c[2], 0, 'touch'); assert order()=='312', 'a touch swipe without holding must not reorder'
             c = centers(); hold_drag(c[2], c[0], 500, 'touch'); assert order()=='231', f'touch press-and-hold drag did not reorder: {order()}'
