@@ -42,9 +42,26 @@ const fire = (type, y) => (type === 'pointerdown' ? a.querySelector('.card-name'
 """
 
 
+# Compact layout: a logo card is a small square, a card without a logo keeps its
+# name, and both keep the same height whether or not a health dot is present.
+GALLERY = r"""
+const grid = document.getElementById('services').cloneNode(false), link = document.createElement('a');
+link.className = 'card'; link.href = '#plain'; link.dataset.service = 'Plain'; link.innerHTML = '<span class="card-head"><span class="card-name">Plain name</span></span><span class="card-meta"><span class="badge">https</span></span>';
+const logo = document.querySelector('#services .card').cloneNode(true), generic = logo.cloneNode(true);
+logo.insertAdjacentHTML('beforeend', '<details class="health-status health-reachable"><summary></summary><span class="health-copy">ok</span></details>');
+generic.querySelector('img').setAttribute('src', '/static/service-icons/generic.svg');
+grid.append(logo, generic, link); document.getElementById('services').after(grid);
+const size = n => { const r = n.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; };
+const named = n => n.querySelector('.card-name').getBoundingClientRect().width > 20;
+const out = {on: document.documentElement.hasAttribute('data-gallery'), logo: size(logo), generic: size(generic), plain: size(link), names: [logo, generic, link].map(named), dot: logo.querySelector('summary').getBoundingClientRect().width};
+grid.remove(); return out;
+"""
+
+
 def fixture():
     page = (ROOT / 'handlers.go').read_text().split('const portalPage = `')[1].split('</html>`')[0] + '</html>'
     css = (ROOT / 'service_metadata_editor_ui.go').read_text().split('const serviceEditorCSS = `')[1].split('`')[0]
+    css += (ROOT / 'handlers.go').read_text().split('const serviceGalleryCSS = `')[1].split('`')[0]
     # Production card shape: an article holding a real link and image.
     cards = ''.join(card(i) for i in (1, 2, 3))
     for key, value in {'USER_NAME':'SampleName', 'USER_LOGIN':'sample@example.test', 'SERVICES_CLASS':'grid', 'SERVICES_BODY':cards, 'LOGO_PREF_SCOPE':'a'*64, 'SERVICE_EDITOR_CSS':css}.items():
@@ -78,6 +95,15 @@ def run():
             for width in (805, 360):
                 req(session+'/window/rect', {'width':width,'height':800})
                 assert js('const n=document.querySelector("#account-trigger .user-name");return n.clientWidth>0 && n.scrollWidth<=n.clientWidth')
+            def layout(value): js(f'document.querySelector("input[name=service-layout][value={value}]").click()')
+            assert not js(GALLERY)['on'], 'the compact layout must be opt-in'
+            for value, width, on in (('always', 805, True), ('phone', 805, False), ('phone', 500, True)):
+                req(session+'/window/rect', {'width':width,'height':800}); layout(value); req(session+'/refresh', {}); g = js(GALLERY)
+                assert g['on'] is on, (value, width, g)
+                if on:
+                    assert g['logo']==[52,52] and g['generic'][1]==g['plain'][1]==52 and g['dot']==10, g
+                    assert g['names']==[False,True,True], g
+            layout('cards'); assert not js(GALLERY)['on']; req(session+'/window/rect', {'width':360,'height':800})
             open_order(); js('document.querySelector("[data-step=\\"1\\"]").click()'); click('card-order-cancel'); assert order()=='123'
             open_order()
             coords=js('return [...document.querySelectorAll(".order-grip")].map(g=>{let r=g.getBoundingClientRect();return {x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height*.75)}})')
@@ -119,7 +145,7 @@ def run():
             open_order(); click('card-order-default'); click('card-order-save'); assert order()=='123'
             open_order(); js('document.querySelector("#services .card").remove(); document.body.dispatchEvent(new Event("htmx:afterSwap"))'); assert not js('return document.querySelector("#card-order").open') and order()=='23'
             js('document.querySelector("#portal-content").dataset.identityScope="other";document.body.dispatchEvent(new Event("htmx:afterSwap"))'); assert js('return document.querySelector("#card-order-open").hidden')
-            print('PASS account name, Cancel, pointer drag, page drag (mouse, click-through, touch hold, steady under the pointer), shared-order precedence, arrows, Save, reload, default order, visibility and identity changes')
+            print('PASS account name, compact layout, Cancel, pointer drag, page drag (mouse, click-through, touch hold, steady under the pointer), shared-order precedence, arrows, Save, reload, default order, visibility and identity changes')
         finally:
             try:
                 if session: req(session, method='DELETE')
