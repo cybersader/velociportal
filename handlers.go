@@ -683,6 +683,7 @@ func renderServiceHealthHelp(hasHealth, hasUnlinkedCards bool) string {
 	}
 
 	var body strings.Builder
+	body.WriteString(`<p class="layout-compact-help">The compact view hides status text and edit buttons. Tap "Show standard cards" to use them.</p>`)
 	if hasHealth {
 		body.WriteString(`<p>Select a status dot to see the backend check result. This check runs from the portal server, not your browser. ` +
 			`A TCP check only confirms a connection could be opened; it says nothing about the page behind it. ` +
@@ -729,6 +730,15 @@ const serviceGalleryCSS = `
 .account-panel-layout legend { padding: 0; }
 .account-panel-layout .account-panel-checkbox { min-height: 2rem; }
 .account-panel-note { margin: .35rem 0 0; color: var(--muted); font-size: .78rem; line-height: 1.35; }
+.layout-switch, .layout-to-cards, .layout-compact-help, :root[data-gallery] .layout-to-compact { display: none; }
+:root[data-gallery] .layout-to-cards { display: inline; }
+:root[data-gallery] .layout-compact-help { display: block; }
+.layout-switch { float: right; min-height: 44px; margin: -.85rem 0 0 .75rem; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: .82rem; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+.layout-switch:is(:hover, :focus-visible) { color: var(--text); }
+.layout-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 5px; }
+:root[data-gallery] .layout-switch { display: block; }
+@media (max-width: 600px) { .layout-switch { display: block; } }
+#services { clear: both; }
 :root[data-gallery] .services-organized { gap: 1rem; }
 :root[data-gallery] .service-category-title { margin-bottom: .45rem; font-size: .82rem; }
 :root[data-gallery] #services.grid, :root[data-gallery] #services .grid { display: flex; flex-wrap: wrap; gap: .5rem; }
@@ -1007,7 +1017,7 @@ a.card:hover, a.card:focus-visible { border-color: var(--accent); background: va
      usable without it. Hide the search field and the bottom-nav Search action
      entirely when JS is unavailable so no nonfunctional control is shown;
      Services/Machines links and the settings sheet remain plain HTML. */
-  .portal-search, #bottom-nav-search, .service-edit-button { display: none; }
+  .portal-search, #bottom-nav-search, .service-edit-button, #layout-switch { display: none !important; }
 </style></noscript>
 <script>
 (function () {
@@ -1039,13 +1049,15 @@ a.card:hover, a.card:focus-visible { border-color: var(--accent); background: va
 }());
 // Service layout is a browser-local, per-identity presentation choice. It runs
 // before first paint so the compact gallery never flashes the standard cards.
+// Phones start compact; an explicit choice, including standard cards, is stored
+// and always wins over that default.
 (function () {
   "use strict";
   var key = "velociportal.layout." + "{{LOGO_PREF_SCOPE}}";
-  var layout = "cards";
+  var layout = "phone";
   try {
     var stored = window.localStorage.getItem(key);
-    if (stored === "phone" || stored === "always") layout = stored;
+    if (stored === "cards" || stored === "phone" || stored === "always") layout = stored;
   } catch (_) {}
   var phone = window.matchMedia ? window.matchMedia("(max-width: 600px)") : null;
   function apply() {
@@ -1065,8 +1077,7 @@ a.card:hover, a.card:focus-visible { border-color: var(--accent); background: va
       layout = next;
       apply();
       try {
-        if (next === "cards") window.localStorage.removeItem(key);
-        else window.localStorage.setItem(key, next);
+        window.localStorage.setItem(key, next);
       } catch (_) {}
     }
   };
@@ -1104,7 +1115,7 @@ Show Velociportal logo and name
 <label class="account-panel-checkbox"><input type="radio" name="service-layout" value="cards"> Standard cards</label>
 <label class="account-panel-checkbox"><input type="radio" name="service-layout" value="phone"> Compact on phones</label>
 <label class="account-panel-checkbox"><input type="radio" name="service-layout" value="always"> Compact everywhere</label>
-<p class="account-panel-note">Compact shows services with a logo as just the logo and a status dot, and the rest by name. Saved only in this browser.</p>
+<p class="account-panel-note">Compact shows services with a logo as just the logo and a status dot, and the rest by name. Use standard cards to edit a service or read its status. Saved only in this browser.</p>
 </fieldset>
 <div class="account-panel-section">
 <div class="account-panel-heading">SSH accounts</div>
@@ -1130,6 +1141,7 @@ Show Velociportal logo and name
 <div class="portal-content" id="portal-content" hx-get="/portal" hx-trigger="{{PORTAL_REFRESH_TRIGGER}}" hx-target="#portal-content" hx-select="#portal-content" hx-swap="outerHTML" data-identity-scope="{{LOGO_PREF_SCOPE}}" data-service-editing="{{SERVICE_EDITING}}" data-service-edit-mode="{{SERVICE_EDIT_MODE}}" {{PERSONAL_MARKERS}}>
 <section class="portal-section" aria-labelledby="services-heading">
 <div class="services-heading-row"><h2 class="section-title" id="services-heading">Services</h2>{{PERSONAL_ADD}}</div>
+<button type="button" class="layout-switch" id="layout-switch"><span class="layout-to-cards">Show standard cards</span><span class="layout-to-compact">Show compact view</span></button>
 {{SERVICES_HEALTH_HELP}}
 <div class="{{SERVICES_CLASS}}" id="services">
 {{SERVICES_BODY}}
@@ -1167,12 +1179,21 @@ document.addEventListener("click", function (event) {
   var group = document.getElementById("service-layout");
   if (!layout || !group) return;
   var radios = group.querySelectorAll('input[name="service-layout"]');
+  function sync() {
+    for (var i = 0; i < radios.length; i++) radios[i].checked = radios[i].value === layout.get();
+  }
   for (var i = 0; i < radios.length; i++) {
-    radios[i].checked = radios[i].value === layout.get();
     radios[i].addEventListener("change", function (event) {
       if (event.target.checked) layout.set(event.target.value);
     });
   }
+  // The switch above the services is replaced by polling, so delegate its click.
+  document.addEventListener("click", function (event) {
+    if (!event.target.closest || !event.target.closest("#layout-switch")) return;
+    layout.set(document.documentElement.hasAttribute("data-gallery") ? "cards" : "phone");
+    sync();
+  });
+  sync();
   group.hidden = false;
 }());
 

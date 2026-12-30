@@ -96,7 +96,14 @@ def run():
                 req(session+'/window/rect', {'width':width,'height':800})
                 assert js('const n=document.querySelector("#account-trigger .user-name");return n.clientWidth>0 && n.scrollWidth<=n.clientWidth')
             def layout(value): js(f'document.querySelector("input[name=service-layout][value={value}]").click()')
-            assert not js(GALLERY)['on'], 'the compact layout must be opt-in'
+            assert js('return innerWidth')<=600 and js(GALLERY)['on'], 'phones must start in the compact layout'
+            shown = 'return document.querySelector("#layout-switch").innerText'
+            assert js(shown)=='Show standard cards', js(shown)
+            click('layout-switch'); req(session+'/refresh', {}); assert not js(GALLERY)['on'], 'opting out on a phone must survive a reload'
+            assert js(shown)=='Show compact view' and js('return document.querySelector("input[name=service-layout]:checked").value')=='cards'
+            click('layout-switch'); assert js(GALLERY)['on']; js('localStorage.clear()')
+            req(session+'/window/rect', {'width':805,'height':800}); req(session+'/refresh', {}); assert not js(GALLERY)['on'], 'wide screens must keep standard cards'
+            assert not js('return document.querySelector("#layout-switch").offsetParent')
             for value, width, on in (('always', 805, True), ('phone', 805, False), ('phone', 500, True)):
                 req(session+'/window/rect', {'width':width,'height':800}); layout(value); req(session+'/refresh', {}); g = js(GALLERY)
                 assert g['on'] is on, (value, width, g)
