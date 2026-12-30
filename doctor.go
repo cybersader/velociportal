@@ -221,6 +221,8 @@ func runDoctorCommandWithDependencies(args []string, stdout, stderr io.Writer, d
 
 	if cfg.PersonalServices == nil {
 		fmt.Fprintln(stdout, "PASS personal services: disabled")
+	} else if cfg.PersonalServices.File != "" {
+		fmt.Fprintf(stdout, "PASS personal services: configured, saved to a private file; capacity %d collections / %d entries each; runtime counts and file health unavailable to Doctor\n", maxPersonalCollections, maxPersonalEntries)
 	} else {
 		fmt.Fprintf(stdout, "PASS personal services: configured, volatile RAM only; capacity %d collections / %d entries each; runtime counts unavailable to Doctor\n", maxPersonalCollections, maxPersonalEntries)
 	}

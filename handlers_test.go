@@ -1433,7 +1433,7 @@ func TestPortalHandler_FaviconInHTML(t *testing.T) {
 	}
 }
 
-func TestPortalServiceLayoutIsOptInScopedAndLeavesCardsUnchanged(t *testing.T) {
+func TestPortalServiceLayoutDefaultsToCompactOnPhonesAndKeepsChoices(t *testing.T) {
 	var b strings.Builder
 	id := &Identity{Login: "viewer@example.test", Name: "Viewer"}
 	cards := []ServiceCard{{ID: 1, Name: "Grafana", URL: "https://grafana.example.test/", Icon: "grafana", LinkState: serviceLinkReady}}
@@ -1445,6 +1445,10 @@ func TestPortalServiceLayoutIsOptInScopedAndLeavesCardsUnchanged(t *testing.T) {
 		`var key = "velociportal.layout." + "` + logoPreferenceScope(id.Login) + `";`,
 		`id="service-layout" hidden>`,
 		`value="cards"`, `value="phone"`, `value="always"`,
+		// Phones start compact, and standard cards is a stored choice of its own.
+		`var layout = "phone";`,
+		`if (stored === "cards" || stored === "phone" || stored === "always") layout = stored;`,
+		`id="layout-switch"`, `Show standard cards`,
 		// The name stays in the markup so a logo-only tile is still announced.
 		`<span class="card-name">Grafana</span>`,
 	} {
@@ -1453,7 +1457,7 @@ func TestPortalServiceLayoutIsOptInScopedAndLeavesCardsUnchanged(t *testing.T) {
 		}
 	}
 	if strings.Contains(page, `<html lang="en" data-gallery`) || strings.Contains(page, "velociportal.layout."+id.Login) {
-		t.Error("compact layout must be opt-in and must not expose the raw login")
+		t.Error("the server must not force the compact layout or expose the raw login")
 	}
 	if at, body := strings.Index(page, `setAttribute("data-gallery"`), strings.Index(page, "<body>"); at < 0 || at > body {
 		t.Error("the layout choice must be applied before the body paints")
