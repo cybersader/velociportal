@@ -1432,3 +1432,30 @@ func TestPortalHandler_FaviconInHTML(t *testing.T) {
 		t.Error("rendered HTML should contain the logo.svg favicon link")
 	}
 }
+
+func TestPortalServiceLayoutIsOptInScopedAndLeavesCardsUnchanged(t *testing.T) {
+	var b strings.Builder
+	id := &Identity{Login: "viewer@example.test", Name: "Viewer"}
+	cards := []ServiceCard{{ID: 1, Name: "Grafana", URL: "https://grafana.example.test/", Icon: "grafana", LinkState: serviceLinkReady}}
+	if err := renderPortalWithOptions(&b, id, cards, portalRenderOptions{LogoDefaultVisible: true}); err != nil {
+		t.Fatal(err)
+	}
+	page := b.String()
+	for _, want := range []string{
+		`var key = "velociportal.layout." + "` + logoPreferenceScope(id.Login) + `";`,
+		`id="service-layout" hidden>`,
+		`value="cards"`, `value="phone"`, `value="always"`,
+		// The name stays in the markup so a logo-only tile is still announced.
+		`<span class="card-name">Grafana</span>`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("portal page missing %q", want)
+		}
+	}
+	if strings.Contains(page, `<html lang="en" data-gallery`) || strings.Contains(page, "velociportal.layout."+id.Login) {
+		t.Error("compact layout must be opt-in and must not expose the raw login")
+	}
+	if at, body := strings.Index(page, `setAttribute("data-gallery"`), strings.Index(page, "<body>"); at < 0 || at > body {
+		t.Error("the layout choice must be applied before the body paints")
+	}
+}

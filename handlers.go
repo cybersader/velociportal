@@ -255,7 +255,7 @@ func renderPortalWithOptions(w io.Writer, id *Identity, cards []ServiceCard, opt
 		"{{SERVICE_EDITING}}", fmt.Sprint(opts.ServiceEditing),
 		"{{SERVICE_EDIT_MODE}}", string(mode),
 		"{{SERVICE_EDITOR}}", renderServiceEditor(opts.ServiceEditorAvailable || opts.ServiceEditing, mode),
-		"{{SERVICE_EDITOR_CSS}}", serviceEditorCSS+personalServicesCSS,
+		"{{SERVICE_EDITOR_CSS}}", serviceEditorCSS+personalServicesCSS+serviceGalleryCSS,
 		"{{PERSONAL_MARKERS}}", personalMarkers,
 		"{{PERSONAL_ADD}}", personalAdd,
 		"{{PERSONAL_MANAGER}}", personalManager,
@@ -717,6 +717,35 @@ func cardURLScheme(raw string) (string, bool) {
 	return parsed.Scheme, true
 }
 
+// serviceGalleryCSS is the optional compact service layout, active only while
+// the browser-local layout choice sets data-gallery on the root element. A card
+// counts as having a logo when it shows any icon other than the generic one, so
+// browser or shared icon edits move a card between logo and name tiles without a
+// reload. It changes presentation only: the same authorized cards, links, order
+// and health states render, and search still hides cards through [hidden].
+const serviceGalleryCSS = `
+.account-panel-layout { margin-inline: 0; padding: 0; border: 0; min-width: 0; }
+.account-panel-layout[hidden] { display: none; }
+.account-panel-layout legend { padding: 0; }
+.account-panel-layout .account-panel-checkbox { min-height: 2rem; }
+.account-panel-note { margin: .35rem 0 0; color: var(--muted); font-size: .78rem; line-height: 1.35; }
+:root[data-gallery] .services-organized { gap: 1rem; }
+:root[data-gallery] .service-category-title { margin-bottom: .45rem; font-size: .82rem; }
+:root[data-gallery] #services.grid, :root[data-gallery] #services .grid { display: flex; flex-wrap: wrap; gap: .5rem; }
+:root[data-gallery] #services .card { position: relative; display: flex; flex-direction: row; align-items: stretch; justify-content: center; max-width: 100%; min-width: 3.25rem; height: 3.25rem; min-height: 0; padding: 0; gap: 0; border-radius: 14px; overflow: hidden; }
+:root[data-gallery] #services .card[hidden] { display: none; }
+:root[data-gallery] #services a.card:is(:hover, :focus-visible) { transform: none; }
+:root[data-gallery] #services .card:is(.card-unlinked, :has(> .card-unlinked)) { border-style: dashed; }
+:root[data-gallery] #services .service-main { display: flex; align-items: center; justify-content: center; flex: 1 1 auto; min-width: 0; min-height: 0; padding: 0; gap: 0; }
+:root[data-gallery] #services :is(.card-meta, .service-edit-button, .health-copy, .service-icon[src$="/generic.svg"]) { display: none; }
+:root[data-gallery] #services .service-icon { width: 2.1rem; height: 2.1rem; align-self: center; filter: drop-shadow(0 0 .6px var(--text)) drop-shadow(0 0 .6px var(--muted)); }
+:root[data-gallery] #services .card-head { align-self: center; padding-inline: .9rem; }
+:root[data-gallery] #services .card-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .9rem; }
+:root[data-gallery] #services .service-icon:not([src$="/generic.svg"]) ~ .card-head { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:root[data-gallery] #services .health-status summary { inset-block-start: 4px; inset-inline-end: 4px; width: 10px; height: 10px; border-radius: 50%; pointer-events: none; }
+:root[data-gallery] #services .health-status summary::before { width: 8px; height: 8px; box-shadow: 0 0 0 2px var(--card-bg); }
+`
+
 const portalPage = `<!doctype html>
 <html lang="en">
 <head>
@@ -1008,6 +1037,40 @@ a.card:hover, a.card:focus-visible { border-color: var(--accent); background: va
   if (!visible) document.documentElement.setAttribute("data-logo", "hidden");
   window.__velociportalLogoPreference = { scopedKey: scopedKey, visible: visible };
 }());
+// Service layout is a browser-local, per-identity presentation choice. It runs
+// before first paint so the compact gallery never flashes the standard cards.
+(function () {
+  "use strict";
+  var key = "velociportal.layout." + "{{LOGO_PREF_SCOPE}}";
+  var layout = "cards";
+  try {
+    var stored = window.localStorage.getItem(key);
+    if (stored === "phone" || stored === "always") layout = stored;
+  } catch (_) {}
+  var phone = window.matchMedia ? window.matchMedia("(max-width: 600px)") : null;
+  function apply() {
+    var compact = layout === "always" || (layout === "phone" && !!phone && phone.matches);
+    if (compact) document.documentElement.setAttribute("data-gallery", "");
+    else document.documentElement.removeAttribute("data-gallery");
+  }
+  apply();
+  if (phone) {
+    if (phone.addEventListener) phone.addEventListener("change", apply);
+    else if (phone.addListener) phone.addListener(apply);
+  }
+  window.__velociportalLayout = {
+    get: function () { return layout; },
+    set: function (next) {
+      if (next !== "cards" && next !== "phone" && next !== "always") return;
+      layout = next;
+      apply();
+      try {
+        if (next === "cards") window.localStorage.removeItem(key);
+        else window.localStorage.setItem(key, next);
+      } catch (_) {}
+    }
+  };
+}());
 </script>
 </head>
 <body>
@@ -1036,6 +1099,13 @@ Show Velociportal logo and name
 </label>
 <button id="card-order-open" type="button" class="order-open" aria-haspopup="dialog" aria-controls="card-order" hidden>Edit card order</button>
 </div>
+<fieldset class="account-panel-section account-panel-layout" id="service-layout" hidden>
+<legend class="account-panel-heading">Service layout</legend>
+<label class="account-panel-checkbox"><input type="radio" name="service-layout" value="cards"> Standard cards</label>
+<label class="account-panel-checkbox"><input type="radio" name="service-layout" value="phone"> Compact on phones</label>
+<label class="account-panel-checkbox"><input type="radio" name="service-layout" value="always"> Compact everywhere</label>
+<p class="account-panel-note">Compact shows services with a logo as just the logo and a status dot, and the rest by name. Saved only in this browser.</p>
+</fieldset>
 <div class="account-panel-section">
 <div class="account-panel-heading">SSH accounts</div>
 <button type="button" class="btn-clear-accounts" id="clear-ssh-accounts-button" hidden>Clear saved SSH accounts</button>
@@ -1090,6 +1160,21 @@ document.addEventListener("click", function (event) {
     if (!bubble.contains(event.target)) bubble.open = false;
   });
 }, true);
+
+(function () {
+  "use strict";
+  var layout = window.__velociportalLayout;
+  var group = document.getElementById("service-layout");
+  if (!layout || !group) return;
+  var radios = group.querySelectorAll('input[name="service-layout"]');
+  for (var i = 0; i < radios.length; i++) {
+    radios[i].checked = radios[i].value === layout.get();
+    radios[i].addEventListener("change", function (event) {
+      if (event.target.checked) layout.set(event.target.value);
+    });
+  }
+  group.hidden = false;
+}());
 
 (function () {
   "use strict";
